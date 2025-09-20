@@ -1,66 +1,55 @@
-import React from "react";
-import { useSelector, useDispatch } from "react-redux";
-import { removeFromCart, clearCart } from "../features/cart/cartSlice.js";
+// src/pages/CartPage.jsx
+import React, { useState } from "react";
+import { useCart } from "../contexts/CartContext.jsx";
 
-const Cart = () => {
-  const dispatch = useDispatch();
+export default function Cart() {
+  const { cartItems, removeFromCart, clearCart, placeOrder } = useCart();
+  const [orderId, setOrderId] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
-  // ✅ Always fallback to [] if state.cart.items is undefined
-  const cartItems = useSelector((state) => state.cart.items) || [];
+  const total = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
-  // Calculate totals safely
-  const totalQuantity = cartItems.reduce((sum, item) => sum + item.quantity, 0);
-  const totalPrice = cartItems.reduce(
-    (sum, item) => sum + item.price * item.quantity,
-    0
-  );
+  // Handle order placement
+  async function handlePlaceOrder() {
+    setLoading(true);
+    setError("");
+    try {
+      const id = await placeOrder();
+      setOrderId(id);
+    } catch (err) {
+      setError("Failed to place order: " + err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  if (cartItems.length === 0) return <p>Your cart is empty.</p>;
 
   return (
-    <div className="cart-container">
-      <h2>🛒 Your Cart</h2>
+    <div>
+      <h1>My Cart</h1>
 
-      {cartItems.length === 0 ? (
-        <p>Your cart is empty.</p>
-      ) : (
-        <>
-          <ul className="cart-list">
-            {cartItems.map((item) => (
-              <li key={item.id} className="cart-item">
-                <img
-                  src={item.image}
-                  alt={item.title}
-                  className="cart-item-image"
-                />
-                <div className="cart-item-details">
-                  <h4>{item.title}</h4>
-                  <p>
-                    ${item.price} x {item.quantity}
-                  </p>
-                </div>
-                <button
-                  className="cart-remove-btn"
-                  onClick={() => dispatch(removeFromCart(item.id))}
-                >
-                  ❌ Remove
-                </button>
-              </li>
-            ))}
-          </ul>
+      {cartItems.map((item) => (
+        <div key={item.id} style={{ border: "1px solid gray", padding: "1rem", marginBottom: "1rem" }}>
+          <img src={item.image} alt={item.name} style={{ width: "100px", height: "100px", objectFit: "cover" }} />
+          <h3>{item.name}</h3>
+          <p>Price: ${item.price}</p>
+          <p>Quantity: {item.quantity}</p>
+          <button onClick={() => removeFromCart(item.id)}>Remove</button>
+        </div>
+      ))}
 
-          <div className="cart-summary">
-            <p>Total Items: {totalQuantity}</p>
-            <p>Total Price: ${totalPrice.toFixed(2)}</p>
-            <button
-              className="checkout-btn"
-              onClick={() => dispatch(clearCart())}
-            >
-              ✅ Checkout
-            </button>
-          </div>
-        </>
-      )}
+      <h2>Total: ${total.toFixed(2)}</h2>
+
+      <button onClick={handlePlaceOrder} disabled={loading}>
+        {loading ? "Placing Order..." : "Place Order"}
+      </button>
+
+      {orderId && <p style={{ color: "green" }}>✅ Order placed! ID: {orderId}</p>}
+      {error && <p style={{ color: "red" }}>{error}</p>}
+
+      <button onClick={clearCart} style={{ marginTop: "1rem" }}>Clear Cart</button>
     </div>
   );
-};
-
-export default Cart;
+}
